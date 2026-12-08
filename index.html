@@ -1,0 +1,508 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Ma cave à vin</title>
+<meta name="description" content="Gestion de cave à vin : scan d'étiquette et frise de garde.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#F7F3EE" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#17110F" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ma cave">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@500;600;700&family=Inter:wght@400;500;600&display=swap">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@3.19.0/dist/tabler-icons.min.css">
+<style>
+/* VOICE: calme, élégant, comme une belle carte des vins
+   IDEA: l'étiquette de vin et le carnet de cave
+   PICTURE: la frise de garde de chaque bouteille, et une silhouette de bouteille
+   COLOUR and TYPE: ivoire, bordeaux profond, or ; nuit de chai en sombre. Cormorant Garamond + Inter
+   LAYOUT: colonne mobile, barre d'onglets en bas, bouton Scanner central */
+:root{color-scheme:light dark;--bg:light-dark(#F7F3EE,#17110F);--surf:light-dark(#FFFFFF,#241B1C);--soft:light-dark(#F0E9E1,#2D2325);--line:light-dark(#E6DDD3,#3A2C2E);--ink:light-dark(#2B1E22,#F3EBE4);--mut:light-dark(#76666A,#AE9FA0);--pri:light-dark(#6D1F33,#B4445C);--pri-h:light-dark(#57172A,#C4566D);--gold:light-dark(#B08D57,#C9A66B);--gold-bg:light-dark(#F3EAD9,#3A2F22);--gold-ink:light-dark(#76561F,#E2C58E);--p-jeune:light-dark(#D9CFC4,#4A3D3E);--p-pret:light-dark(#C7A878,#8C7350);--p-apo:var(--pri);--p-vite:light-dark(#C0703A,#D08A50);--p-declin:light-dark(#A88E86,#6B5650);--warn:light-dark(#9A4A16,#E59A62);--serif:"Cormorant Garamond",Georgia,serif}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Inter,system-ui,sans-serif;overflow-x:clip;-webkit-tap-highlight-color:transparent}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+.wrap{max-width:560px;margin:0 auto;padding:0 18px 120px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+.top{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;align-items:center;gap:8px;padding:calc(14px + env(safe-area-inset-top)) 18px 10px;max-width:560px;margin:0 auto}
+.top h1{font:600 30px/1.05 var(--serif);margin:0;flex:1;letter-spacing:.2px}
+.ib{width:44px;height:44px;border-radius:50%;border:1px solid var(--line);background:var(--surf);display:grid;place-items:center;font-size:20px;flex:none}
+.ib[hidden]{display:none}
+</style>
+<header class="top">
+<button class="ib" id="back" hidden aria-label="Retour" data-act="back"><i class="ti ti-arrow-left" aria-hidden="true"></i></button>
+<h1 id="ttl">Ma cave</h1>
+<button class="ib" id="thm" aria-label="Thème : automatique" data-act="theme"><i class="ti ti-brightness-half" aria-hidden="true"></i></button>
+<button class="ib" id="set" aria-label="Réglages" data-act="go" data-v="settings"><i class="ti ti-settings" aria-hidden="true"></i></button>
+</header>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:4px 0 16px}
+.stat{background:var(--surf);border:1px solid var(--line);border-radius:14px;padding:12px}
+.stat b{display:block;font:600 28px/1 var(--serif)}
+.stat span{font-size:13px;color:var(--mut)}
+.stat.hl{background:var(--pri);border-color:var(--pri);color:#fff}.stat.hl span{color:#F3DCE1}
+.tools{display:flex;gap:8px;margin-bottom:10px}
+.search{flex:1;display:flex;align-items:center;gap:8px;background:var(--surf);border:1px solid var(--line);border-radius:12px;padding:0 12px;height:44px}
+.search i{color:var(--mut)}
+.search input{border:0;background:none;outline:none;width:100%;font-size:16px}
+select,.inp{height:44px;border-radius:12px;border:1px solid var(--line);background:var(--surf);padding:0 10px;font-size:16px}
+.chips{display:flex;gap:8px;overflow-x:auto;padding-bottom:4px;margin-bottom:14px;scrollbar-width:none}
+.chip{flex:none;height:36px;padding:0 14px;border-radius:18px;border:1px solid var(--line);background:var(--surf);font-size:14px}
+.chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:grid;gap:10px}
+.card{display:flex;gap:12px;width:100%;text-align:left;background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:12px;transition:transform .15s}
+.card:active{transform:scale(.985)}
+.card.zero{opacity:.55}
+.th{width:58px;height:82px;flex:none;border-radius:10px;background:var(--soft);display:grid;place-items:center;overflow:hidden}
+.th img{width:100%;height:100%;object-fit:cover}
+.th svg{height:70px}
+.ci{flex:1;display:flex;flex-direction:column;gap:5px}
+.nm{font:600 19px/1.15 var(--serif)}
+.sub{font-size:13px;color:var(--mut)}
+.mini{position:relative;display:flex;height:6px;border-radius:3px;overflow:hidden;margin-top:2px}
+.mini i,.big i{display:block;height:100%}
+.row{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.badge{display:inline-flex;align-items:center;gap:6px;font-size:12px;font-weight:500;padding:3px 10px;border-radius:12px;background:var(--soft);white-space:nowrap}
+.badge::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--d)}
+.badge.apo{background:var(--gold-bg);color:var(--gold-ink)}
+.badge.vite,.badge.declin{color:var(--warn)}
+.qty{font-size:13px;color:var(--mut);white-space:nowrap}
+.note{font-size:13px;color:var(--mut);margin:10px 0}
+.exrow{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut);margin-top:16px;min-height:44px}
+.exrow input{width:20px;height:20px;accent-color:var(--pri)}
+.empty{text-align:center;padding:28px 16px;background:var(--surf);border:1px dashed var(--line);border-radius:16px}
+.empty h3{font:600 22px/1.2 var(--serif);margin:8px 0 4px}
+.empty p{color:var(--mut);margin:0 0 14px;font-size:14px}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 18px;border-radius:14px;border:1px solid var(--line);background:var(--surf);font-weight:500;font-size:15px}
+.btn.pri{background:var(--pri);border-color:var(--pri);color:#fff}
+.btn.pri:hover{background:var(--pri-h)}
+.btn.full{width:100%}
+.btn.danger{color:var(--warn);border-color:var(--warn)}
+.gh{font:600 22px/1.2 var(--serif);margin:18px 0 8px}
+.gh small{font:400 13px Inter,sans-serif;color:var(--mut);display:block;margin-top:2px}
+</style>
+<main class="wrap" id="app"></main>
+
+<style>
+.det .hero{height:220px;border-radius:20px;background:var(--soft);display:grid;place-items:center;overflow:hidden;margin-bottom:16px}
+.det .hero img{width:100%;height:100%;object-fit:cover}
+.det .hero svg{height:180px}
+.det h2{font:600 32px/1.05 var(--serif);margin:0;text-wrap:balance}
+.det .cuv{font:500 20px/1.2 var(--serif);margin:4px 0 0;color:var(--mut)}
+.det .meta{font-size:14px;color:var(--mut);margin:8px 0 10px}
+.hint{margin:10px 0 0;font-size:15px}
+.box{background:var(--surf);border:1px solid var(--line);border-radius:16px;padding:16px;margin-top:14px}
+.box h3{font:600 20px/1.2 var(--serif);margin:0 0 30px}
+.bw{position:relative}
+.big{display:flex;height:14px;border-radius:7px;overflow:hidden}
+.now{position:absolute;top:-6px;bottom:-6px;width:2px;background:var(--ink);border-radius:1px}
+.now span{position:absolute;bottom:calc(100% + 4px);left:50%;transform:translateX(var(--tx,-50%));font-size:12px;font-weight:600;white-space:nowrap}
+.ends{display:flex;justify-content:space-between;font-size:12px;color:var(--mut);margin-top:6px}
+.leg{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
+.leg li{display:flex;align-items:center;gap:10px;font-size:14px;color:var(--mut)}
+.leg li i{width:12px;height:12px;border-radius:3px;flex:none}
+.leg li b{flex:1;font-weight:400}
+.leg li.cur{color:var(--ink)}.leg li.cur b{font-weight:600}
+.leg li span{white-space:nowrap}
+.facts{display:grid;gap:12px}
+.fact{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:15px}
+.fact span:first-child{color:var(--mut)}
+.step{display:flex;align-items:center;gap:6px}
+.step button{width:40px;height:40px;border-radius:50%;border:1px solid var(--line);background:var(--surf);font-size:18px;display:grid;place-items:center}
+.step b{min-width:28px;text-align:center;font:600 22px var(--serif)}
+.com{font:500 18px/1.45 var(--serif);font-style:italic;margin:16px 4px 0}
+.acts{display:grid;gap:10px;margin-top:18px}
+.ex-note{font-size:13px;color:var(--mut);margin-top:14px;text-align:center}
+</style>
+
+<style>
+.pick{display:grid;gap:10px;margin-top:8px}
+.pick input{display:none}
+.lead{color:var(--mut);margin:0 0 16px}
+.link{background:none;border:0;color:var(--pri);text-decoration:underline;font-weight:500;padding:8px 4px;min-height:44px}
+.prev{display:flex;gap:14px;align-items:center;margin:4px 0 14px}
+.prev img{width:96px;height:128px;object-fit:cover;border-radius:12px;flex:none;background:var(--soft)}
+.ai{flex:1;font-size:14px;display:flex;flex-direction:column;gap:6px}
+.ai .st{display:flex;align-items:center;gap:8px;font-weight:500}
+.spin{width:16px;height:16px;border:2px solid var(--line);border-top-color:var(--pri);border-radius:50%;animation:sp .8s linear infinite;flex:none}
+@keyframes sp{to{transform:rotate(360deg)}}
+.ok{color:var(--gold-ink)}.ko{color:var(--warn)}
+.ai p{margin:0;color:var(--mut)}
+form{display:grid;gap:12px}
+.fl{display:grid;gap:4px;font-size:13px;color:var(--mut)}
+.fl .inp,.fl select{width:100%;color:var(--ink)}
+.g2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+fieldset{border:1px solid var(--line);border-radius:14px;padding:12px;margin:0;display:grid;gap:10px}
+legend{font:600 18px var(--serif);padding:0 6px;color:var(--ink)}
+.err{color:var(--warn);font-size:13px;min-height:0;margin:0}
+.kf{display:grid;gap:12px;margin-top:6px}
+.msg{font-size:14px;margin:4px 0 0}.msg.ok{color:var(--gold-ink)}.msg.ko{color:var(--warn)}
+.box .note{margin-top:0}
+.box .g2 .btn{width:100%}
+</style>
+
+<style>
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:6;background:var(--surf);border-top:1px solid var(--line);padding-bottom:env(safe-area-inset-bottom)}
+.tabs nav{max-width:560px;margin:0 auto;display:grid;grid-template-columns:1fr 1fr 1fr;align-items:end;height:68px}
+.tab{background:none;border:0;display:flex;flex-direction:column;align-items:center;gap:2px;font-size:12px;color:var(--mut);height:68px;justify-content:center}
+.tab i{font-size:24px}
+.tab.on{color:var(--pri)}
+.tab.scan .o{width:58px;height:58px;border-radius:50%;background:var(--pri);color:#fff;display:grid;place-items:center;margin-top:-26px;border:4px solid var(--bg)}
+.tab.scan .o i{font-size:26px}
+.toast{position:fixed;left:50%;bottom:88px;transform:translate(-50%,20px);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:12px;font-size:14px;opacity:0;pointer-events:none;transition:.25s;z-index:9;max-width:90vw;text-align:center}
+.toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div class="tabs"><nav>
+<button class="tab on" data-act="go" data-v="cave"><i class="ti ti-bottle" aria-hidden="true"></i>Cave</button>
+<button class="tab scan" data-act="go" data-v="add"><span class="o"><i class="ti ti-camera" aria-hidden="true"></i></span>Scanner</button>
+<button class="tab" data-act="go" data-v="boire"><i class="ti ti-glass-full" aria-hidden="true"></i>À boire</button>
+</nav></div>
+<div class="toast" id="toast" role="status"></div>
+
+<script>
+{
+const Y=new Date().getFullYear();
+const EX=[
+{id:"ex1",ex:1,domaine:"Château Talbot",cuvee:"Grand cru classé",millesime:2016,appellation:"Saint-Julien",region:"Bordeaux",couleur:"rouge",cepages:"Cabernet sauvignon, merlot",qte:6,pret:2022,apogeeDebut:2026,apogeeFin:2036,declin:2042,commentaire:"Un Saint-Julien classique, droit et cassis, qui entre tout juste dans sa belle période."},
+{id:"ex2",ex:1,domaine:"Château Gloria",cuvee:"",millesime:2008,appellation:"Saint-Julien",region:"Bordeaux",couleur:"rouge",cepages:"Cabernet sauvignon, merlot",qte:2,pret:2014,apogeeDebut:2017,apogeeFin:2025,declin:2029,commentaire:"Bouquet tertiaire de cuir et de sous-bois, à ouvrir dans les prochaines années."},
+{id:"ex3",ex:1,domaine:"Domaine Huet",cuvee:"Le Haut-Lieu sec",millesime:2019,appellation:"Vouvray",region:"Loire",couleur:"blanc",cepages:"Chenin blanc",qte:3,pret:2021,apogeeDebut:2024,apogeeFin:2032,declin:2038,commentaire:"Chenin tendu et minéral, il gagne en miel et en coing avec le temps."},
+{id:"ex4",ex:1,domaine:"Château de Beaucastel",cuvee:"",millesime:2019,appellation:"Châteauneuf-du-Pape",region:"Rhône",couleur:"rouge",cepages:"Mourvèdre, grenache, syrah",qte:2,pret:2028,apogeeDebut:2031,apogeeFin:2045,declin:2050,commentaire:"Grand vin de garde, encore fermé : il faut savoir l'oublier."},
+{id:"ex5",ex:1,domaine:"Bollinger",cuvee:"La Grande Année",millesime:2015,appellation:"Champagne",region:"Champagne",couleur:"effervescent",cepages:"Pinot noir, chardonnay",qte:1,pret:2023,apogeeDebut:2025,apogeeFin:2035,declin:2040,commentaire:"Champagne vineux et brioché, parfait pour une grande occasion."},
+{id:"ex6",ex:1,domaine:"Domaine Tempier",cuvee:"Rosé",millesime:2024,appellation:"Bandol",region:"Provence",couleur:"rosé",cepages:"Mourvèdre, grenache, cinsault",qte:4,pret:2025,apogeeDebut:2025,apogeeFin:2028,declin:2030,commentaire:"Rosé de gastronomie, qui supporte bien quelques années de garde."},
+{id:"ex7",ex:1,domaine:"E. Guigal",cuvee:"",millesime:2020,appellation:"Crozes-Hermitage",region:"Rhône",couleur:"rouge",cepages:"Syrah",qte:5,pret:2023,apogeeDebut:2024,apogeeFin:2028,declin:2031,commentaire:"Syrah poivrée et fruitée, idéale sur une viande grillée."}
+];
+const COUL=["rouge","blanc","rosé","effervescent","liquoreux"];
+const CAP=s=>s?s[0].toUpperCase()+s.slice(1):"";
+const GARDE={rouge:[3,6,14,20],blanc:[1,3,8,12],"rosé":[0,1,2,4],effervescent:[1,4,12,18],liquoreux:[3,8,25,35]};
+const BCOL={rouge:"#5A1424",blanc:"#CDB66A","rosé":"#E39C9A",effervescent:"#B9A55A",liquoreux:"#C2852C"};
+const PH={jeune:"Trop jeune",pret:"Prêt à boire",apo:"À l'apogée",vite:"À boire vite",declin:"En déclin"};
+const LS="cave.mine.v1",LSX="cave.showex",LST="cave.theme",LSK="cave.apikey",LSM="cave.model";
+const $=s=>document.querySelector(s);
+const app=$("#app");
+const esc=s=>String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const ls={get(k,d){try{const v=localStorage.getItem(k);return v==null?d:JSON.parse(v)}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+
+let mine=ls.get(LS,[]);if(!Array.isArray(mine))mine=[];
+let showEx=ls.get(LSX,true);
+let view="cave",cur=null;
+const ui={q:"",f:"tous",sort:"urgence"};
+
+const all=()=>(showEx?EX:[]).concat(mine);
+const find=id=>all().find(b=>b.id===id);
+
+function phase(b){
+  if(Y<b.pret)return{k:"jeune",hint:"Encore trop jeune. Patiente jusqu'en "+b.pret+"."};
+  if(Y<b.apogeeDebut)return{k:"pret",hint:"Déjà ouvrable, mais son apogée commence en "+b.apogeeDebut+"."};
+  if(Y<=b.apogeeFin)return{k:"apo",hint:"Dans sa fenêtre idéale jusqu'en "+b.apogeeFin+"."};
+  if(Y<=b.declin)return{k:"vite",hint:"Apogée passée : à ouvrir avant "+(b.declin+1)+"."};
+  return{k:"declin",hint:"Probablement sur le déclin. À goûter sans attendre."};
+}
+const ORD={vite:0,declin:1,apo:2,pret:3,jeune:4};
+function sorted(list){
+  const a=list.slice();
+  if(ui.sort==="nom")a.sort((x,y)=>x.domaine.localeCompare(y.domaine,"fr"));
+  else if(ui.sort==="mill")a.sort((x,y)=>(y.millesime||0)-(x.millesime||0));
+  else a.sort((x,y)=>(ORD[phase(x).k]-ORD[phase(y).k])||(x.apogeeFin-y.apogeeFin));
+  return a.sort((x,y)=>(x.qte>0?0:1)-(y.qte>0?0:1));
+}
+function span(b){const s=b.millesime,e=Math.max(b.declin+3,Y+2);return{s,e,p:x=>Math.max(0,Math.min(100,(x-s)/(e-s)*100))}}
+function bars(b){
+  const {s,e,p}=span(b);
+  const pts=[["jeune",s,b.pret],["pret",b.pret,b.apogeeDebut],["apo",b.apogeeDebut,b.apogeeFin],["vite",b.apogeeFin,b.declin],["declin",b.declin,e]];
+  return pts.map(([k,a,z])=>`<i style="width:${(p(z)-p(a)).toFixed(2)}%;background:var(--p-${k})"></i>`).join("");
+}
+function nowPct(b){const {p}=span(b);const d=new Date();return p(Y+(d.getMonth()+.5)/12)}
+function bottle(c){const k=BCOL[c]||BCOL.rouge;return `<svg viewBox="0 0 40 100" aria-hidden="true"><path d="M16 3h8v21c0 5 9 9 9 18v51c0 3-2 5-5 5H12c-3 0-5-2-5-5V42c0-9 9-13 9-18z" fill="${k}"/><path d="M16 3h8v10h-8z" fill="var(--gold)"/><rect x="9" y="55" width="22" height="22" rx="2" fill="#F6EFE4"/><rect x="12" y="60" width="16" height="2.2" fill="${k}"/><rect x="14" y="66" width="12" height="1.5" fill="#9C8B7E"/><rect x="15" y="70" width="10" height="1.5" fill="#9C8B7E"/><path d="M11 46c0-6 4-9 6-12" stroke="#fff" stroke-opacity=".3" stroke-width="2" fill="none" stroke-linecap="round"/></svg>`}
+const thumb=b=>b.photo&&/^data:image\//.test(b.photo)?`<img src="${esc(b.photo)}" alt="">`:bottle(b.couleur);
+const badge=k=>`<span class="badge ${k}" style="--d:var(--p-${k})">${PH[k]}</span>`;
+const sub=b=>[b.millesime,b.appellation].filter(Boolean).map(esc).join(" · ");
+
+function card(b){
+  const ph=phase(b);
+  return `<button class="card${b.qte>0?"":" zero"}" data-act="open" data-id="${esc(b.id)}">
+<div class="th">${thumb(b)}</div>
+<div class="ci"><div class="nm">${esc(b.domaine)}</div><div class="sub">${b.cuvee?esc(b.cuvee)+" · ":""}${sub(b)}</div>
+<div class="mini">${bars(b)}</div>
+<div class="row">${badge(ph.k)}<span class="qty">${b.qte>0?"× "+b.qte:"Plus en cave"}</span></div></div></button>`;
+}
+
+function renderCave(){
+  const F=[["tous","Toutes"]].concat(COUL.map(c=>[c,CAP(c)]));
+  app.innerHTML=`<section class="stats"><div class="stat"><b id="s1">0</b><span>bouteilles</span></div><div class="stat"><b id="s2">0</b><span>références</span></div><div class="stat hl"><b id="s3">0</b><span>à boire</span></div></section>
+<div class="tools"><label class="search"><i class="ti ti-search" aria-hidden="true"></i><input id="q" type="search" placeholder="Talbot, Loire, 2016" value="${esc(ui.q)}" aria-label="Rechercher"></label>
+<select id="sort" aria-label="Trier"><option value="urgence">Urgence</option><option value="mill">Millésime</option><option value="nom">Nom</option></select></div>
+<div class="chips">${F.map(([k,l])=>`<button class="chip${ui.f===k?" on":""}" data-act="filt" data-f="${k}">${l}</button>`).join("")}</div>
+<div id="list" class="list"></div>
+<label class="exrow"><input type="checkbox" id="ex" ${showEx?"checked":""}> Afficher les bouteilles d'exemple</label>
+<p class="note" id="sync"></p>`;
+  $("#sort").value=ui.sort;
+  $("#q").addEventListener("input",e=>{ui.q=e.target.value;renderList()});
+  $("#sort").addEventListener("change",e=>{ui.sort=e.target.value;renderList()});
+  $("#ex").addEventListener("change",e=>{showEx=e.target.checked;ls.set(LSX,showEx);renderList()});
+  renderList();
+}
+function renderList(){
+  if(view!=="cave"||!$("#list"))return;
+  const A=all(),q=ui.q.trim().toLowerCase();
+  $("#s1").textContent=A.reduce((n,b)=>n+(b.qte||0),0);
+  $("#s2").textContent=A.filter(b=>b.qte>0).length;
+  $("#s3").textContent=A.filter(b=>["apo","vite"].includes(phase(b).k)).reduce((n,b)=>n+(b.qte||0),0);
+  const L=sorted(A.filter(b=>(ui.f==="tous"||b.couleur===ui.f)&&(!q||[b.domaine,b.cuvee,b.appellation,b.region,b.cepages,b.millesime].join(" ").toLowerCase().includes(q))));
+  let h="";
+  if(!A.length)h=`<div class="empty">${bottle("rouge").replace("<svg",'<svg style="height:70px"')}<h3>Ta cave est vide</h3><p>Photographie une étiquette pour ajouter ta première bouteille.</p><button class="btn pri" data-act="go" data-v="add"><i class="ti ti-camera" aria-hidden="true"></i>Scanner une étiquette</button></div>`;
+  else if(!L.length)h=`<div class="empty"><h3>Aucune bouteille</h3><p>Rien ne correspond à cette recherche.</p></div>`;
+  else h=L.map(card).join("");
+  if(showEx&&A.length)h+=`<p class="note">Les bouteilles d'exemple servent à la démo. Leurs fenêtres de garde sont indicatives.</p>`;
+  $("#list").innerHTML=h;
+  $("#sync").textContent="Ta cave est enregistrée sur ce téléphone. Pense à l'exporter depuis les réglages.";
+}
+
+function renderBoire(){
+  const A=all().filter(b=>b.qte>0);
+  const g=(t,s,ks)=>{const L=sorted(A.filter(b=>ks.includes(phase(b).k)));return L.length?`<h2 class="gh">${t}<small>${s}</small></h2><div class="list">${L.map(card).join("")}</div>`:""};
+  const h=g("À boire vite","Apogée passée ou dépassée","vite,declin".split(","))+g("À l'apogée","Le meilleur moment pour les ouvrir",["apo"])+g("Prêtes, mais patientes","Ouvrables, encore mieux dans quelques années",["pret"]);
+  app.innerHTML=h||`<div class="empty" style="margin-top:12px"><h3>Rien d'urgent</h3><p>Aucune bouteille n'est encore dans sa fenêtre idéale.</p></div>`;
+}
+
+function renderDetail(){
+  const b=find(cur);
+  if(!b){go("cave");return}
+  const ph=phase(b),n=nowPct(b),{s,e}=span(b);
+  const tx=n<12?"-10%":n>88?"-90%":"-50%";
+  const leg=[["jeune","Trop jeune","jusqu'en "+b.pret],["pret","Prêt à boire",b.pret+" à "+b.apogeeDebut],["apo","À l'apogée",b.apogeeDebut+" à "+b.apogeeFin],["vite","À boire vite",b.apogeeFin+" à "+b.declin],["declin","En déclin","après "+b.declin]];
+  app.innerHTML=`<article class="det">
+<div class="hero">${thumb(b)}</div>
+<h2>${esc(b.domaine)}</h2>${b.cuvee?`<p class="cuv">${esc(b.cuvee)}</p>`:""}
+<p class="meta">${[b.millesime,b.appellation,b.region,CAP(b.couleur)].filter(Boolean).map(esc).join(" · ")}</p>
+${badge(ph.k)}<p class="hint">${esc(ph.hint)}</p>
+<section class="box"><h3>Frise de garde</h3>
+<div class="bw"><div class="big">${bars(b)}</div><div class="now" style="left:${n.toFixed(2)}%;--tx:${tx}"><span>Aujourd'hui</span></div></div>
+<div class="ends"><span>${s}</span><span>${e}</span></div>
+<ul class="leg">${leg.map(([k,l,r])=>`<li class="${k===ph.k?"cur":""}"><i style="background:var(--p-${k})"></i><b>${l}</b><span>${r}</span></li>`).join("")}</ul></section>
+<section class="box facts">
+${b.cepages?`<div class="fact"><span>Cépages</span><span>${esc(b.cepages)}</span></div>`:""}
+<div class="fact"><span>En cave</span>${b.ex?`<b>${b.qte}</b>`:`<div class="step"><button data-act="qty" data-d="-1" aria-label="Retirer une bouteille"><i class="ti ti-minus" aria-hidden="true"></i></button><b>${b.qte}</b><button data-act="qty" data-d="1" aria-label="Ajouter une bouteille"><i class="ti ti-plus" aria-hidden="true"></i></button></div>`}</div>
+${b.ajoute?`<div class="fact"><span>Ajoutée le</span><span>${new Date(b.ajoute).toLocaleDateString("fr-FR")}</span></div>`:""}
+</section>
+${b.commentaire?`<p class="com">« ${esc(b.commentaire)} »</p>`:""}
+${b.ex?`<p class="ex-note">Bouteille d'exemple pour la démo.</p>`:`<div class="acts"><button class="btn pri full" data-act="drink" ${b.qte>0?"":"disabled"}><i class="ti ti-glass-full" aria-hidden="true"></i>Ouvrir une bouteille</button><button class="btn full" data-act="del" id="del"><i class="ti ti-trash" aria-hidden="true"></i>Supprimer de la cave</button></div>`}
+</article>`;
+}
+
+let pending=null;
+function renderAdd(){
+  pending={photo:null,blob:null};
+  app.innerHTML=`<section>
+<p class="lead">Photographie l'étiquette bien à plat et éclairée. L'app lit le domaine, le millésime et estime la fenêtre de garde.</p>
+<div class="pick" id="pick">
+<label class="btn pri full"><i class="ti ti-camera" aria-hidden="true"></i>Prendre l'étiquette en photo<input type="file" accept="image/*" capture="environment" id="cam"></label>
+<label class="btn full"><i class="ti ti-photo" aria-hidden="true"></i>Choisir une photo<input type="file" accept="image/*" id="gal"></label>
+<button class="link" data-act="manual">ou saisir la bouteille à la main</button></div>
+<div class="prev" id="prev" hidden><img id="pimg" alt="Étiquette photographiée"><div class="ai" id="ai"></div></div>
+<form id="f" hidden novalidate>
+<label class="fl">Domaine ou château<input class="inp" name="domaine" autocomplete="off"></label>
+<label class="fl">Cuvée<input class="inp" name="cuvee" autocomplete="off"></label>
+<div class="g2"><label class="fl">Millésime<input class="inp" name="millesime" inputmode="numeric"></label>
+<label class="fl">Couleur<select name="couleur">${COUL.map(c=>`<option value="${c}">${CAP(c)}</option>`).join("")}</select></label></div>
+<div class="g2"><label class="fl">Appellation<input class="inp" name="appellation"></label><label class="fl">Région<input class="inp" name="region"></label></div>
+<label class="fl">Cépages<input class="inp" name="cepages"></label>
+<label class="fl">Nombre de bouteilles<input class="inp" name="qte" inputmode="numeric" value="1"></label>
+<fieldset><legend>Garde</legend>
+<div class="g2"><label class="fl">Prête dès<input class="inp" name="pret" inputmode="numeric"></label><label class="fl">Déclin après<input class="inp" name="declin" inputmode="numeric"></label></div>
+<div class="g2"><label class="fl">Apogée de<input class="inp" name="apogeeDebut" inputmode="numeric"></label><label class="fl">à<input class="inp" name="apogeeFin" inputmode="numeric"></label></div>
+<button type="button" class="btn" data-act="estimate"><i class="ti ti-wand" aria-hidden="true"></i>Estimer selon la couleur</button></fieldset>
+<input type="hidden" name="commentaire">
+<p class="err" id="err" role="alert"></p>
+<button class="btn pri full" type="submit"><i class="ti ti-check" aria-hidden="true"></i>Ajouter à ma cave</button>
+</form></section>`;
+  ["cam","gal"].forEach(i=>$("#"+i).addEventListener("change",onFile));
+  $("#f").addEventListener("submit",onSave);
+  $("#f").addEventListener("input",()=>{$("#err").textContent=""});
+}
+const F=n=>$("#f").elements[n];
+function fill(o){for(const k in o){const el=F(k);if(el&&o[k]!=null&&o[k]!=="")el.value=o[k]}}
+function showForm(){$("#f").hidden=false}
+function aiMsg(h){$("#ai").innerHTML=h}
+
+async function onFile(e){
+  const file=e.target.files&&e.target.files[0];e.target.value="";
+  if(!file)return;
+  $("#prev").hidden=false;showForm();
+  aiMsg(`<div class="st"><span class="spin"></span>Préparation de la photo</div>`);
+  let img;
+  try{const url=URL.createObjectURL(file);img=new Image();img.src=url;await img.decode()}
+  catch(err){aiMsg(`<div class="st ko"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Photo illisible</div><p>Essaie une autre photo ou saisis la bouteille à la main.</p>`);return}
+  const cv=m=>{const r=Math.min(1,m/Math.max(img.naturalWidth,img.naturalHeight)),c=document.createElement("canvas");c.width=Math.round(img.naturalWidth*r);c.height=Math.round(img.naturalHeight*r);c.getContext("2d").drawImage(img,0,0,c.width,c.height);return c};
+  pending.photo=cv(360).toDataURL("image/jpeg",.72);
+  $("#pimg").src=pending.photo;
+  pending.blob=await new Promise(r=>cv(1280).toBlob(r,"image/jpeg",.85));
+  analyse();
+}
+
+function b64(blob){return new Promise((ok,ko)=>{const r=new FileReader();r.onload=()=>ok(String(r.result).split(",")[1]);r.onerror=ko;r.readAsDataURL(blob)})}
+async function callClaude(text,blob,max){
+  const key=ls.get(LSK,"");if(!key)throw{code:"nokey"};
+  const content=[];
+  if(blob)content.push({type:"image",source:{type:"base64",media_type:"image/jpeg",data:await b64(blob)}});
+  content.push({type:"text",text});
+  let r;
+  try{r=await fetch("https://api.anthropic.com/v1/messages",{method:"POST",headers:{"content-type":"application/json","x-api-key":key,"anthropic-version":"2023-06-01","anthropic-dangerous-direct-browser-access":"true"},body:JSON.stringify({model:ls.get(LSM,"claude-haiku-5-5"),max_tokens:max||900,messages:[{role:"user",content}]})})}
+  catch(e){throw{code:"net"}}
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok){const m=j&&j.error&&j.error.message||"";throw{code:r.status===401||r.status===403?"badkey":r.status===429||r.status===529?"rate_limited":/credit|billing/i.test(m)?"credit":"http",message:m}}
+  return (j.content||[]).filter(c=>c.type==="text").map(c=>c.text).join("");
+}
+function withTimeout(p,ms){return Promise.race([p,new Promise(r=>setTimeout(()=>r(null),ms))])}
+async function analyse(){
+  if(!pending||!pending.blob)return;
+  aiMsg(`<div class="st"><span class="spin"></span>Lecture de l'étiquette</div><p>Quelques secondes.</p>`);
+  const manual=t=>aiMsg(`<div class="st ko"><i class="ti ti-alert-triangle" aria-hidden="true"></i>${t}</div><p>Complète les champs ci-dessous, puis « Estimer selon la couleur ».</p>`);
+  if(!ls.get(LSK,"")){aiMsg(`<div class="st ko"><i class="ti ti-key" aria-hidden="true"></i>Clé API manquante</div><p>Ajoute ta clé dans les <button class="link" data-act="go" data-v="settings">réglages</button>, ou complète les champs à la main.</p>`);return}
+  const prompt=`Tu es sommelier. Lis l'étiquette de vin sur la photo et estime sa fenêtre de dégustation. Réponds UNIQUEMENT avec un objet JSON, sans texte autour, de cette forme : {"domaine":"","cuvee":"","millesime":2018,"appellation":"","region":"","couleur":"rouge|blanc|rosé|effervescent|liquoreux","cepages":"","pret":2022,"apogeeDebut":2025,"apogeeFin":2032,"declin":2038,"commentaire":"","confiance":"haute|moyenne|faible"}. Les quatre dernières années sont des années civiles : pret = année où le vin devient agréable, apogeeDebut et apogeeFin = fenêtre idéale, declin = année après laquelle il risque de décliner. Elles doivent se suivre dans cet ordre. commentaire = une phrase en français sur le style du vin et sa garde. Si un champ est illisible, mets une chaîne vide (ou null pour millesime) et baisse la confiance. Si la photo ne montre pas d'étiquette de vin, réponds {"erreur":"pas d'etiquette"}. Année en cours : ${Y}.`;
+  try{
+    const t=await callClaude(prompt,pending.blob,900);const o=JSON.parse(t.slice(t.indexOf("{"),t.lastIndexOf("}")+1));
+    if(o.erreur){aiMsg(`<div class="st ko"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Pas d'étiquette reconnue</div><p>Reprends la photo de plus près, ou saisis la bouteille à la main.</p>`);return}
+    const c=String(o.couleur||"").toLowerCase();
+    fill({domaine:o.domaine,cuvee:o.cuvee,millesime:o.millesime,appellation:o.appellation,region:o.region,couleur:COUL.includes(c)?c:"rouge",cepages:o.cepages,pret:o.pret,apogeeDebut:o.apogeeDebut,apogeeFin:o.apogeeFin,declin:o.declin,commentaire:o.commentaire});
+    const conf={haute:"Lecture fiable",moyenne:"Lecture à vérifier",faible:"Lecture incertaine"}[o.confiance]||"Étiquette lue";
+    aiMsg(`<div class="st ok"><i class="ti ti-sparkles" aria-hidden="true"></i>${conf}</div><p></p>`);
+    $("#ai p").textContent=(o.commentaire?o.commentaire+" ":"")+"Vérifie les champs avant d'ajouter.";
+  }catch(err){
+    if(err&&err.code==="badkey")aiMsg(`<div class="st ko"><i class="ti ti-key" aria-hidden="true"></i>Clé API refusée</div><p>Vérifie-la dans les <button class="link" data-act="go" data-v="settings">réglages</button>.</p>`);
+    else if(err&&err.code==="credit")manual("Crédit API épuisé");
+    else if(err&&err.code==="net")aiMsg(`<div class="st ko"><i class="ti ti-wifi-off" aria-hidden="true"></i>Pas de connexion</div><p>La lecture demande Internet. <button class="link" data-act="retry">Réessayer</button> ou complète à la main.</p>`);
+    else if(err&&err.code==="rate_limited")aiMsg(`<div class="st ko"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Trop de demandes</div><p>Patiente un instant puis <button class="link" data-act="retry">réessaie</button>.</p>`);
+    else aiMsg(`<div class="st ko"><i class="ti ti-alert-triangle" aria-hidden="true"></i>Lecture impossible</div><p><button class="link" data-act="retry">Réessayer</button> ou complète les champs à la main.</p>`);
+  }
+}
+
+function estimate(force){
+  const m=parseInt(F("millesime").value,10);
+  if(!m){$("#err").textContent="Indique le millésime pour estimer la garde.";return false}
+  const g=GARDE[F("couleur").value]||GARDE.rouge;
+  ["pret","apogeeDebut","apogeeFin","declin"].forEach((k,i)=>{if(force||!F(k).value)F(k).value=m+g[i]});
+  return true;
+}
+async function onSave(e){
+  e.preventDefault();
+  const err=$("#err");
+  const v=k=>F(k).value.trim();
+  if(!v("domaine")){err.textContent="Indique le domaine ou le château.";F("domaine").focus();return}
+  const m=parseInt(v("millesime"),10);
+  if(!(m>=1900&&m<=Y+1)){err.textContent="Indique un millésime valide (par exemple 2018).";F("millesime").focus();return}
+  if(!estimate(false))return;
+  const n=k=>parseInt(v(k),10);
+  const w=[n("pret"),n("apogeeDebut"),n("apogeeFin"),n("declin")];
+  if(w.some(x=>!(x>=m&&x<=m+120))||w[0]>w[1]||w[1]>w[2]||w[2]>w[3]){err.textContent="Les années de garde doivent se suivre : prête, apogée, fin d'apogée, déclin.";return}
+  const q=Math.max(1,Math.min(999,n("qte")||1));
+  const b={id:"b"+Date.now().toString(36)+Math.random().toString(36).slice(2,6),domaine:v("domaine"),cuvee:v("cuvee"),millesime:m,appellation:v("appellation"),region:v("region"),couleur:F("couleur").value,cepages:v("cepages"),qte:q,pret:w[0],apogeeDebut:w[1],apogeeFin:w[2],declin:w[3],commentaire:v("commentaire"),photo:pending&&pending.photo||"",ajoute:Date.now()};
+  await save(b);
+  toast("Ajoutée à ta cave");
+  go("detail",b.id);
+}
+
+async function save(b){
+  b.maj=Date.now();
+  const i=mine.findIndex(x=>x.id===b.id);
+  if(i>=0)mine[i]=b;else mine.unshift(b);
+  ls.set(LS,mine);
+}
+async function remove(id){
+  mine=mine.filter(x=>x.id!==id);ls.set(LS,mine);
+}
+
+let tt;
+function toast(t){const el=$("#toast");el.textContent=t;el.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>el.classList.remove("on"),2600)}
+
+const TITLES={cave:"Ma cave",boire:"À boire",add:"Ajouter",detail:"",settings:"Réglages"};
+function renderSettings(){
+  const m=ls.get(LSM,"claude-haiku-5-5");
+  app.innerHTML=`<section class="box" style="margin-top:4px"><h3 style="margin-bottom:6px">Lecture des étiquettes</h3>
+<p class="note">L'app lit les étiquettes avec l'API Claude. Ta clé reste uniquement sur ce téléphone et n'est envoyée qu'à api.anthropic.com.</p>
+<form id="kf" class="kf" novalidate><label class="fl">Clé API<input class="inp" id="key" type="password" autocomplete="off" spellcheck="false" placeholder="sk-ant-..."></label>
+<label class="fl">Modèle<select id="model"><option value="claude-haiku-5-5">Haiku : rapide et économique</option><option value="claude-sonnet-5-5">Sonnet : plus précis</option></select></label>
+<div class="g2"><button class="btn pri" type="submit">Enregistrer</button><button class="btn" type="button" data-act="testkey">Tester</button></div>
+<p class="msg" id="kmsg" role="status"></p>
+${ls.get(LSK,"")?`<button class="link" type="button" data-act="delkey">Effacer la clé de ce téléphone</button>`:""}</form></section>
+<section class="box"><h3 style="margin-bottom:6px">Sauvegarde</h3>
+<p class="note">Ta cave est enregistrée sur ce téléphone uniquement. Exporte-la de temps en temps pour ne rien perdre.</p>
+<div class="g2"><button class="btn" data-act="export"><i class="ti ti-download" aria-hidden="true"></i>Exporter</button><label class="btn"><i class="ti ti-upload" aria-hidden="true"></i>Importer<input type="file" accept="application/json,.json" id="imp" hidden></label></div>
+<p class="msg" id="imsg" role="status"></p></section>
+<p class="note" style="text-align:center">Ma cave · version de démonstration 0.1</p>`;
+  $("#model").value=m;
+  if(ls.get(LSK,""))$("#key").placeholder="Clé enregistrée (masquée)";
+  $("#model").addEventListener("change",e=>{ls.set(LSM,e.target.value);toast("Modèle enregistré")});
+  $("#kf").addEventListener("submit",e=>{e.preventDefault();const k=$("#key").value.trim();if(!k){kmsg("Colle d'abord ta clé.",1);return}if(!/^sk-ant-/.test(k)){kmsg("Une clé Anthropic commence par sk-ant-.",1);return}ls.set(LSK,k);$("#key").value="";toast("Clé enregistrée");renderSettings()});
+  $("#imp").addEventListener("change",onImport);
+}
+function kmsg(t,bad){const el=$("#kmsg");el.textContent=t;el.className="msg "+(bad?"ko":"ok")}
+async function onImport(e){
+  const f=e.target.files&&e.target.files[0];e.target.value="";if(!f)return;
+  try{const d=JSON.parse(await f.text());const L=Array.isArray(d)?d:d.bouteilles;if(!Array.isArray(L))throw 0;
+    const ok=L.filter(b=>b&&b.id&&b.domaine&&b.millesime&&b.pret&&b.declin);
+    const ids=new Set(ok.map(b=>b.id));mine=ok.concat(mine.filter(b=>!ids.has(b.id)));ls.set(LS,mine);
+    $("#imsg").textContent=ok.length+" bouteille"+(ok.length>1?"s":"")+" importée"+(ok.length>1?"s":"")+".";$("#imsg").className="msg ok";
+  }catch(err){$("#imsg").textContent="Ce fichier n'est pas une sauvegarde de cave valide.";$("#imsg").className="msg ko"}
+}
+function go(v,id){
+  view=v;cur=id||null;
+  document.querySelectorAll(".tab").forEach(t=>t.classList.toggle("on",t.dataset.v===v||(v==="detail"&&t.dataset.v==="cave")));
+  $("#back").hidden=!(v==="detail"||v==="add"||v==="settings");
+  $("#set").hidden=v==="settings";
+  $("#ttl").textContent=TITLES[v];
+  window.scrollTo(0,0);
+  render();
+}
+let prevView="cave";
+function render(){
+  if(view==="cave")renderCave();else if(view==="boire")renderBoire();else if(view==="detail")renderDetail();else if(view==="add")renderAdd();else if(view==="settings")renderSettings();
+}
+function refresh(){if(view==="cave")renderList();else if(view==="boire")renderBoire();else if(view==="detail")renderDetail()}
+
+const TM=["auto","light","dark"],TI={auto:"ti-brightness-half",light:"ti-sun",dark:"ti-moon"},TL={auto:"automatique",light:"clair",dark:"sombre"};
+let theme=ls.get(LST,"auto");
+function applyTheme(){
+  document.documentElement.style.colorScheme=theme==="auto"?"":theme;
+  const b=$("#thm");b.innerHTML=`<i class="ti ${TI[theme]}" aria-hidden="true"></i>`;b.setAttribute("aria-label","Thème : "+TL[theme]);
+}
+applyTheme();
+
+document.addEventListener("click",async e=>{
+  const t=e.target.closest("[data-act]");if(!t)return;
+  const a=t.dataset.act;
+  if(a==="go"){if(!["detail","add","settings"].includes(view))prevView=view;go(t.dataset.v)}
+  else if(a==="open"){prevView=view;go("detail",t.dataset.id)}
+  else if(a==="back")go(prevView==="boire"?"boire":"cave");
+  else if(a==="filt"){ui.f=t.dataset.f;document.querySelectorAll(".chip").forEach(c=>c.classList.toggle("on",c.dataset.f===ui.f));renderList()}
+  else if(a==="theme"){theme=TM[(TM.indexOf(theme)+1)%3];ls.set(LST,theme);applyTheme();toast("Thème "+TL[theme])}
+  else if(a==="manual"){showForm();$("#pick").hidden=true;F("domaine").focus()}
+  else if(a==="estimate"){if(estimate(true))toast("Garde estimée, ajuste si besoin")}
+  else if(a==="retry")analyse();
+  else if(a==="testkey"){if(!ls.get(LSK,"")){kmsg("Enregistre d'abord une clé.",1);return}kmsg("Test en cours…");try{await callClaude("Réponds seulement : ok",null,5);kmsg("La clé fonctionne.")}catch(err){kmsg({badkey:"Clé refusée par Anthropic.",credit:"Clé valide, mais le crédit est épuisé.",net:"Pas de connexion Internet.",rate_limited:"Trop de demandes, réessaie dans un instant."}[err.code]||"Erreur : "+(err.message||"inconnue"),1)}}
+  else if(a==="delkey"){ls.set(LSK,"");try{localStorage.removeItem(LSK)}catch(e){}toast("Clé effacée");renderSettings()}
+  else if(a==="export"){const blob=new Blob([JSON.stringify({app:"ma-cave",version:1,exporte:new Date().toISOString(),bouteilles:mine},null,1)],{type:"application/json"});const u=URL.createObjectURL(blob),l=document.createElement("a");const d=new Date();l.href=u;l.download="ma-cave-"+d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")+".json";document.body.appendChild(l);l.click();l.remove();setTimeout(()=>URL.revokeObjectURL(u),2000);toast(mine.length?"Cave exportée":"Ta cave est vide, fichier exporté quand même")}
+  else if(a==="qty"){const b=find(cur);if(!b||b.ex)return;const nb=Object.assign({},b,{qte:Math.max(0,b.qte+Number(t.dataset.d))});await save(nb);renderDetail()}
+  else if(a==="drink"){const b=find(cur);if(!b||b.ex||b.qte<1)return;const nb=Object.assign({},b,{qte:b.qte-1});await save(nb);renderDetail();toast(nb.qte?"Santé ! Il en reste "+nb.qte+".":"Santé ! C'était la dernière.")}
+  else if(a==="del"){t.dataset.act="del-ok";t.classList.add("danger");t.innerHTML=`<i class="ti ti-trash" aria-hidden="true"></i>Confirmer la suppression`}
+  else if(a==="del-ok"){await remove(cur);toast("Bouteille supprimée");go("cave")}
+});
+
+render();
+
+if("serviceWorker" in navigator&&location.protocol==="https:")window.addEventListener("load",()=>navigator.serviceWorker.register("sw.js").catch(()=>{}));
+}
+</script>
+</body>
+</html>
